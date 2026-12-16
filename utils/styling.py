@@ -459,11 +459,97 @@ background-color: #FFF0EC;
 border-radius: 999px;
 padding: 0.14rem 0.55rem;
 }
+/* Auth multi-view card helpers */
+.auth-card-heading {
+font-size: 1.2rem;
+font-weight: 700;
+color: #1C1917;
+margin-bottom: 0.85rem;
+letter-spacing: -0.015em;
+}
+.auth-divider {
+border-top: 1px solid #EFEAE2;
+margin: 1rem 0 0.75rem 0;
+}
+.auth-footer-prompt {
+font-size: 0.84rem;
+color: #6B7280;
+margin-bottom: 0.35rem;
+}
+/* Sidebar Menu Pill (Collapsed & Expanded States) */
+[data-testid="collapsedControl"] button,
+[data-testid="stSidebarCollapsedControl"] button,
+[data-testid="stExpandSidebarButton"] {
+display: inline-flex !important;
+align-items: center !important;
+gap: 0.35rem !important;
+background-color: #FFFFFF !important;
+color: #1C1917 !important;
+border: 1px solid #EFEAE2 !important;
+border-radius: 999px !important;
+padding: 0.32rem 0.85rem !important;
+box-shadow: 0 2px 10px rgba(28, 25, 23, 0.06) !important;
+width: auto !important;
+height: auto !important;
+transition: all 0.16s ease !important;
+}
+[data-testid="collapsedControl"] button:hover,
+[data-testid="stSidebarCollapsedControl"] button:hover,
+[data-testid="stExpandSidebarButton"]:hover {
+background-color: #FFF0EC !important;
+border-color: #F97360 !important;
+color: #D94836 !important;
+}
+[data-testid="collapsedControl"] button::after,
+[data-testid="stSidebarCollapsedControl"] button::after,
+[data-testid="stExpandSidebarButton"]::after {
+content: "Menu";
+font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+font-size: 0.84rem;
+font-weight: 600;
+color: #1C1917;
+letter-spacing: 0.01em;
+}
+[data-testid="collapsedControl"] button:hover::after,
+[data-testid="stSidebarCollapsedControl"] button:hover::after,
+[data-testid="stExpandSidebarButton"]:hover::after {
+color: #D94836;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] {
+opacity: 1 !important;
+visibility: visible !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button {
+display: inline-flex !important;
+align-items: center !important;
+gap: 0.28rem !important;
+background-color: #FAF7F2 !important;
+border: 1px solid #EFEAE2 !important;
+border-radius: 999px !important;
+padding: 0.22rem 0.7rem !important;
+width: auto !important;
+height: auto !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button:hover {
+background-color: #FFF0EC !important;
+border-color: #F97360 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button::after {
+content: "Hide";
+font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+font-size: 0.78rem;
+font-weight: 600;
+color: #6B7280;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button:hover::after {
+color: #D94836;
+}
 </style>"""
 
 HIDE_SIDEBAR_CSS = """<style>
 section[data-testid="stSidebar"],
 [data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"],
 [data-testid="stExpandSidebarButton"],
 [data-testid="collapsedControl"] {
 display: none !important;

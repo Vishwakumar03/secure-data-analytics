@@ -123,7 +123,7 @@ def _detected_type_label(series: pd.Series) -> str:
     return "Text"
 
 
-def _read_uploaded_file() -> Tuple[Optional[pd.DataFrame], Optional[str], float, Optional[bytes]]:
+def _read_uploaded_file() -> Tuple[Optional[pd.DataFrame], Optional[str], float, Optional[bytes], Optional[str]]:
     """Render file uploader (plus Excel sheet selector) and return parsed DataFrame."""
     uploaded_file = st.file_uploader(
         "Upload CSV or Excel File",
@@ -133,12 +133,13 @@ def _read_uploaded_file() -> Tuple[Optional[pd.DataFrame], Optional[str], float,
     )
 
     if uploaded_file is None:
-        return None, None, 0.0, None
+        return None, None, 0.0, None, None
 
     raw_bytes = uploaded_file.getvalue()
     filename = uploaded_file.name
     file_size_kb = len(raw_bytes) / 1024.0
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    selected_sheet: Optional[str] = None
 
     try:
         if ext == "csv":
@@ -146,28 +147,30 @@ def _read_uploaded_file() -> Tuple[Optional[pd.DataFrame], Optional[str], float,
         elif ext in {"xlsx", "xls"}:
             excel_file = pd.ExcelFile(io.BytesIO(raw_bytes))
             sheets = excel_file.sheet_names
-            selected_sheet: Any = sheets[0]
+            selected_sheet = str(sheets[0])
             if len(sheets) > 1:
-                selected_sheet = st.selectbox(
-                    "Select Excel Sheet",
-                    options=sheets,
-                    key="excel_sheet_selector",
+                selected_sheet = str(
+                    st.selectbox(
+                        "Select Excel Sheet",
+                        options=sheets,
+                        key="excel_sheet_selector",
+                    )
                 )
             df = pd.read_excel(excel_file, sheet_name=selected_sheet)
         else:
             st.error(f"Unsupported file format: .{ext}")
-            return None, None, 0.0, None
+            return None, None, 0.0, None, None
     except ImportError:
         st.error(
             "Excel support requires openpyxl (or xlrd for legacy binary .xls files). "
             "Please upload a .xlsx or .csv file."
         )
-        return None, None, 0.0, None
+        return None, None, 0.0, None, None
     except Exception as exc:
         st.error(f"Could not read '{filename}': {exc}")
-        return None, None, 0.0, None
+        return None, None, 0.0, None, None
 
-    return df, filename, file_size_kb, raw_bytes
+    return df, filename, file_size_kb, raw_bytes, selected_sheet
 
 
 def _render_preview_kpis(df: pd.DataFrame) -> None:
@@ -223,13 +226,62 @@ def _render_schema_summary(df: pd.DataFrame) -> None:
         )
 
 
+@st.dialog("Dataset Saved Successfully")
+def _show_dataset_saved_dialog(info: dict) -> None:
+    """Render confirmation modal after persisting a dataset into SQL."""
+    st.markdown(
+        (
+            '<div style="padding: 0.3rem 0 0.9rem 0;">'
+            '<div style="font-size: 0.95rem; color: #44403C; margin-bottom: 0.75rem;">'
+            "Your cleaned dataset is now persisted in SQL and set as the active dataset."
+            "</div>"
+            '<div class="profile-chip" style="margin: 0;">'
+            f'<div class="profile-name">{html.escape(str(info["filename"]))}</div>'
+            f'<div style="font-size: 0.84rem; color: #6B7280; margin-bottom: 0.35rem;">'
+            f'SQL Table: <code>{html.escape(str(info["table_name"]))}</code>'
+            "</div>"
+            f'<span class="role-badge">{info["rows"]:,} rows &times; {info["cols"]} columns</span>'
+            "</div>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    b1, b2 = st.columns(2, gap="small")
+    with b1:
+        if st.button(
+            "Open in Visualize",
+            key="import_modal_goto_viz_btn",
+            type="primary",
+            width="stretch",
+        ):
+            st.session_state.pop("import_saved_modal_info", None)
+            st.session_state["current_page"] = "Visualize"
+            st.query_params["page"] = "Visualize"
+            st.rerun()
+    with b2:
+        if st.button(
+            "Done",
+            key="import_modal_done_btn",
+            type="secondary",
+            width="stretch",
+        ):
+            st.session_state.pop("import_saved_modal_info", None)
+            st.rerun()
+
+
 def _render_upload_tab() -> None:
     """Render Upload New File workflow tab."""
+    if st.session_state.get("pending_import_toast"):
+        st.toast(st.session_state.pop("pending_import_toast"), icon="✅")
+
+    if st.session_state.get("import_saved_modal_info"):
+        _show_dataset_saved_dialog(st.session_state["import_saved_modal_info"])
+
     if st.session_state.get("import_success_msg"):
         st.success(st.session_state.pop("import_success_msg"))
 
     with st.container(border=True):
-        raw_df, filename, file_size_kb, raw_bytes = _read_uploaded_file()
+        raw_df, filename, file_size_kb, raw_bytes, selected_sheet = _read_uploaded_file()
 
     if raw_df is None or filename is None or raw_bytes is None:
         st.markdown(
@@ -289,11 +341,22 @@ def _render_upload_tab() -> None:
             hide_index=True,
         )
 
+    current_import_sig = (
+        filename,
+        int(len(raw_bytes)),
+        selected_sheet,
+        bool(drop_dups),
+        str(missing_strategy),
+        bool(parse_dates),
+    )
+    already_saved = st.session_state.get("last_saved_import_sig") == current_import_sig
+
     if st.button(
-        "Save Dataset to SQL Database",
+        "Saved to SQL ✓" if already_saved else "Save Dataset to SQL Database",
         type="primary",
         width="stretch",
         key="save_dataset_to_sql_btn",
+        disabled=already_saved,
     ):
         if cleaned_df.empty:
             st.error("Cannot save an empty dataset after cleaning filters.")
@@ -316,6 +379,7 @@ def _render_upload_tab() -> None:
             st.error(f"Failed to save dataset to SQL: {exc}")
             return
 
+        st.session_state["last_saved_import_sig"] = current_import_sig
         st.session_state["active_dataset_id"] = saved.id
         st.session_state["active_dataset_name"] = saved.original_filename
         st.session_state["active_table_name"] = saved.table_name
@@ -323,6 +387,15 @@ def _render_upload_tab() -> None:
             f"{saved.row_count:,} rows × {saved.col_count} cols"
         )
         st.session_state["preview_dataset_id"] = saved.id
+        st.session_state["import_saved_modal_info"] = {
+            "filename": saved.original_filename,
+            "table_name": saved.table_name,
+            "rows": saved.row_count,
+            "cols": saved.col_count,
+        }
+        st.session_state["pending_import_toast"] = (
+            f"Saved '{saved.original_filename}' to SQL ({saved.row_count:,} rows)."
+        )
         st.session_state["import_success_msg"] = (
             f"Saved '{saved.original_filename}' ({saved.row_count:,} rows, "
             f"{saved.col_count} columns) to SQL table '{saved.table_name}'."

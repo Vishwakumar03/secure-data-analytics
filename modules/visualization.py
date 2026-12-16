@@ -303,6 +303,9 @@ def _select_active_dataset() -> Optional[Tuple[int, str, str]]:
             st.session_state["active_dataset_dims"] = (
                 f"{selected_ds.row_count:,} rows × {selected_ds.col_count} cols"
             )
+            st.session_state["viz_pending_toast"] = (
+                f"Active dataset switched to '{selected_ds.original_filename}'."
+            )
             st.rerun()
 
         with meta_col:
@@ -367,6 +370,9 @@ def _render_filter_bar(
                 st.session_state.pop(date_key, None)
                 for ck in cat_keys:
                     st.session_state.pop(ck, None)
+                st.session_state["viz_pending_toast"] = (
+                    "Filters reset — showing full dataset."
+                )
                 st.rerun()
 
         cols_needed = (1 if datetime_cols else 0) + len(cat_cols)
@@ -1007,6 +1013,12 @@ def _render_custom_explorer(
 
     color_col = None if (color_choice == "None" or color_disabled) else color_choice
 
+    custom_sig = (chart_type, x_col, y_col, color_col, agg_mode)
+    prev_custom_sig = st.session_state.get("viz_last_custom_sig")
+    if prev_custom_sig is not None and prev_custom_sig != custom_sig:
+        st.toast(f"Chart updated: {chart_type} ({agg_mode})", icon="📊")
+    st.session_state["viz_last_custom_sig"] = custom_sig
+
     summary_df: pd.DataFrame
     fig: Optional[go.Figure] = None
 
@@ -1259,6 +1271,9 @@ def _render_custom_explorer(
 
 def render_visualization_page() -> None:
     """Render the complete Interactive Data Visualization studio."""
+    if st.session_state.get("viz_pending_toast"):
+        st.toast(st.session_state.pop("viz_pending_toast"), icon="✨")
+
     st.markdown(
         (
             '<div class="page-header">'

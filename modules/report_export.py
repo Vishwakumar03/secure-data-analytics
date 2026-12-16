@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import io
 from datetime import datetime, timezone
 from pathlib import Path
@@ -620,6 +621,8 @@ def _clear_generated_pdf() -> None:
         "generated_pdf_dataset_id",
         "generated_pdf_rows",
         "generated_pdf_signature",
+        "pdf_ready_modal_info",
+        "pending_pdf_toast",
     ):
         st.session_state.pop(key, None)
 
@@ -634,6 +637,37 @@ def _log_export_event(user_id: int, action_type: str, details: str) -> None:
             details=details,
             status="success",
         )
+    st.toast("Download started — your report/extract has been saved.", icon="📥")
+
+
+@st.dialog("PDF Report Ready")
+def _show_pdf_ready_dialog(info: Dict[str, Any]) -> None:
+    """Display confirmation modal after generating an executive PDF report."""
+    st.markdown(
+        (
+            '<div style="padding: 0.3rem 0 0.9rem 0;">'
+            '<div style="font-size: 0.95rem; color: #44403C; margin-bottom: 0.75rem;">'
+            "Your Ivory &amp; Coral executive PDF report is ready for download below."
+            "</div>"
+            '<div class="profile-chip" style="margin: 0;">'
+            f'<div class="profile-name">{html.escape(str(info["filename"]))}</div>'
+            f'<div style="font-size: 0.84rem; color: #6B7280; margin-bottom: 0.35rem;">'
+            f'Source: {html.escape(str(info["dataset"]))}'
+            "</div>"
+            f'<span class="role-badge">{info["rows"]:,} rows &middot; {info["size_kb"]:.1f} KB</span>'
+            "</div>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    if st.button(
+        "Got It",
+        key="pdf_ready_modal_close_btn",
+        type="primary",
+        width="stretch",
+    ):
+        st.session_state.pop("pdf_ready_modal_info", None)
+        st.rerun()
 
 
 def _select_export_dataset() -> Optional[Tuple[int, str, str]]:
@@ -837,6 +871,12 @@ def _render_recent_export_history() -> None:
 
 def render_report_export_page() -> None:
     """Render Executive PDF Report Builder and Filtered CSV/Excel Export view."""
+    if st.session_state.get("pending_pdf_toast"):
+        st.toast(st.session_state.pop("pending_pdf_toast"), icon="✅")
+
+    if st.session_state.get("pdf_ready_modal_info"):
+        _show_pdf_ready_dialog(st.session_state["pdf_ready_modal_info"])
+
     st.markdown(
         (
             '<div class="page-header">'
@@ -959,9 +999,20 @@ def render_report_export_page() -> None:
             )
 
         scope_mode = str(st.session_state.get("export_scope_mode", "Full SQL Table"))
+        active_filter_state = (
+            str(st.session_state.get(f"export_reuse_viz_{dataset_id}")),
+            str(st.session_state.get(f"exp_flt_{dataset_id}_date")),
+            tuple(
+                (k, tuple(v) if isinstance(v, list) else str(v))
+                for k, v in sorted(st.session_state.items())
+                if k.startswith(f"exp_flt_{dataset_id}_")
+            ),
+            str(st.session_state.get("filter_summary") or {}),
+        )
         current_pdf_signature = (
             dataset_id,
             scope_mode,
+            active_filter_state,
             len(export_df),
             tuple(export_df.index[:5].tolist()),
             report_title,
@@ -979,11 +1030,17 @@ def render_report_export_page() -> None:
         ):
             _clear_generated_pdf()
 
+        pdf_already_generated = bool(
+            st.session_state.get("generated_pdf_bytes")
+            and st.session_state.get("generated_pdf_signature") == current_pdf_signature
+        )
+
         if st.button(
-            "Generate PDF Report",
+            "PDF Generated ✓" if pdf_already_generated else "Generate PDF Report",
             type="primary",
             width="stretch",
             key="generate_pdf_btn",
+            disabled=pdf_already_generated,
         ):
             with st.spinner("Rendering charts and assembling PDF report..."):
                 pdf_bytes = build_executive_pdf(
@@ -1008,11 +1065,18 @@ def render_report_export_page() -> None:
             st.session_state["generated_pdf_dataset_id"] = dataset_id
             st.session_state["generated_pdf_rows"] = len(export_df)
             st.session_state["generated_pdf_signature"] = current_pdf_signature
+            st.session_state["pdf_ready_modal_info"] = {
+                "filename": pdf_filename,
+                "size_kb": len(pdf_bytes) / 1024.0,
+                "rows": len(export_df),
+                "dataset": dataset_name,
+            }
+            st.session_state["pending_pdf_toast"] = (
+                f"PDF ready ({len(pdf_bytes) / 1024:.1f} KB)."
+            )
+            st.rerun()
 
-        if (
-            st.session_state.get("generated_pdf_bytes")
-            and st.session_state.get("generated_pdf_signature") == current_pdf_signature
-        ):
+        if pdf_already_generated:
             pdf_data = st.session_state["generated_pdf_bytes"]
             pdf_fname = st.session_state["generated_pdf_filename"]
             pdf_rows = st.session_state["generated_pdf_rows"]

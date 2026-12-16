@@ -417,9 +417,19 @@ def logout_current_user(cookie_controller: Any = None) -> None:
         "generated_pdf_dataset_id",
         "generated_pdf_rows",
         "generated_pdf_signature",
+        "last_saved_import_sig",
+        "import_saved_modal_info",
+        "pending_import_toast",
+        "pdf_ready_modal_info",
+        "pending_pdf_toast",
+        "viz_pending_toast",
+        "viz_last_custom_sig",
+        "signup_modal_info",
         "_pending_cookie_set",
     ):
         st.session_state.pop(key, None)
+
+    st.session_state["auth_view"] = "signin"
 
     st.session_state["_pending_cookie_remove"] = True
     st.session_state["_cookie_hydrated"] = True
