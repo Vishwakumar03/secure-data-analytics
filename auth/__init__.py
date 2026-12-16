@@ -1,0 +1,45 @@
+"""Authentication, security, session token, and UI package."""
+
+from auth.auth_ui import render_auth_page
+from auth.security import (
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_HOURS,
+    SESSION_TTL_SECONDS,
+    authenticate_user,
+    create_user_session,
+    enforce_url_access_guard,
+    hash_password,
+    log_activity,
+    logout_current_user,
+    register_user,
+    reset_password_by_identity,
+    revoke_user_session,
+    set_authenticated_session,
+    validate_email,
+    validate_password,
+    validate_user_session,
+    validate_username,
+    verify_password,
+)
+
+__all__ = [
+    "SESSION_COOKIE_NAME",
+    "SESSION_TTL_HOURS",
+    "SESSION_TTL_SECONDS",
+    "authenticate_user",
+    "create_user_session",
+    "enforce_url_access_guard",
+    "hash_password",
+    "log_activity",
+    "logout_current_user",
+    "register_user",
+    "render_auth_page",
+    "reset_password_by_identity",
+    "revoke_user_session",
+    "set_authenticated_session",
+    "validate_email",
+    "validate_password",
+    "validate_user_session",
+    "validate_username",
+    "verify_password",
+]
